@@ -1,0 +1,943 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Video & PDF Slideshow</title>
+    
+    <!-- PDF.js Library -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        html {
+            scroll-behavior: smooth;
+            scroll-snap-type: y mandatory;
+            overflow-x: hidden;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #000;
+            overflow-x: hidden;
+        }
+
+        /* Loading Screen */
+        .loader {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: #000;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 9999;
+            transition: opacity 0.8s ease, visibility 0.8s;
+            flex-direction: column;
+        }
+
+        .loader.hidden {
+            opacity: 0;
+            visibility: hidden;
+        }
+
+        .spinner {
+            width: 60px;
+            height: 60px;
+            border: 4px solid rgba(255, 255, 255, 0.1);
+            border-top: 4px solid #fff;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        .loader-text {
+            margin-top: 25px;
+            color: #fff;
+            font-size: 1.2rem;
+            letter-spacing: 3px;
+            text-transform: uppercase;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* Slide Container */
+        .slide {
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+            scroll-snap-align: start;
+            scroll-snap-stop: always;
+            overflow: hidden;
+        }
+
+        /* Video Section */
+        .video-slide {
+            background: #000;
+        }
+
+        #backgroundVideo {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .video-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(
+                to bottom,
+                rgba(0, 0, 0, 0.4) 0%,
+                rgba(0, 0, 0, 0.1) 40%,
+                rgba(0, 0, 0, 0.1) 60%,
+                rgba(0, 0, 0, 0.6) 100%
+            );
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+        }
+
+        .video-text {
+            color: white;
+            text-align: center;
+            animation: fadeInUp 1.5s ease-out;
+        }
+
+        .video-text h1 {
+            font-size: 5rem;
+            margin-bottom: 1rem;
+            font-weight: 300;
+            letter-spacing: 10px;
+            text-transform: uppercase;
+        }
+
+        .video-text p {
+            font-size: 1.2rem;
+            color: rgba(255, 255, 255, 0.8);
+            letter-spacing: 3px;
+        }
+
+        .scroll-indicator {
+            position: absolute;
+            bottom: 50px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            animation: bounce 2s infinite;
+        }
+
+        .scroll-indicator span {
+            color: rgba(255, 255, 255, 0.7);
+            font-size: 0.8rem;
+            margin-bottom: 15px;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+        }
+
+        .scroll-arrow {
+            width: 25px;
+            height: 25px;
+            border-right: 2px solid #fff;
+            border-bottom: 2px solid #fff;
+            transform: rotate(45deg);
+        }
+
+        @keyframes bounce {
+            0%, 20%, 50%, 80%, 100% {
+                transform: translateX(-50%) translateY(0);
+            }
+            40% {
+                transform: translateX(-50%) translateY(-20px);
+            }
+            60% {
+                transform: translateX(-50%) translateY(-10px);
+            }
+        }
+
+        @keyframes fadeInUp {
+            from {
+                opacity: 0;
+                transform: translateY(50px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* PDF Slide - Full Screen */
+        .pdf-slide {
+            background: #000;
+            position: relative;
+        }
+
+        .pdf-page-container {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+            
+            /* Initial state - below the viewport */
+            opacity: 0;
+            transform: translateY(100%);
+            transition: none;
+        }
+
+        /* Slide up animation */
+        .pdf-page-container.slide-up {
+            animation: slideUp 1s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        @keyframes slideUp {
+            0% {
+                opacity: 0;
+                transform: translateY(100%);
+            }
+            100% {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* Slide down (reverse) animation */
+        .pdf-page-container.slide-down {
+            animation: slideDown 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        @keyframes slideDown {
+            0% {
+                opacity: 1;
+                transform: translateY(0);
+            }
+            100% {
+                opacity: 0;
+                transform: translateY(-100%);
+            }
+        }
+
+        /* When visible and staying */
+        .pdf-page-container.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .pdf-page-wrapper {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+        }
+
+        .pdf-page-wrapper canvas {
+            max-width: 100%;
+            max-height: 100%;
+            width: auto;
+            height: auto;
+            object-fit: contain;
+            box-shadow: 0 0 100px rgba(255, 255, 255, 0.1);
+        }
+
+        /* Page Number Indicator */
+        .page-indicator {
+            position: absolute;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            color: white;
+            font-size: 1rem;
+            background: rgba(255, 255, 255, 0.1);
+            padding: 12px 30px;
+            border-radius: 50px;
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            letter-spacing: 2px;
+        }
+
+        .page-indicator .current {
+            font-size: 1.4rem;
+            font-weight: bold;
+        }
+
+        .page-indicator .divider {
+            width: 1px;
+            height: 20px;
+            background: rgba(255, 255, 255, 0.3);
+        }
+
+        /* Navigation Dots */
+        .nav-dots {
+            position: fixed;
+            right: 30px;
+            top: 50%;
+            transform: translateY(-50%);
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            z-index: 1000;
+        }
+
+        .nav-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.2);
+            border: 2px solid rgba(255, 255, 255, 0.4);
+            cursor: pointer;
+            transition: all 0.3s ease;
+            position: relative;
+        }
+
+        .nav-dot:hover {
+            background: rgba(255, 255, 255, 0.5);
+            transform: scale(1.3);
+        }
+
+        .nav-dot.active {
+            background: #fff;
+            border-color: #fff;
+            box-shadow: 0 0 20px rgba(255, 255, 255, 0.8);
+        }
+
+        .nav-dot::after {
+            content: attr(data-label);
+            position: absolute;
+            right: 25px;
+            top: 50%;
+            transform: translateY(-50%);
+            white-space: nowrap;
+            color: white;
+            font-size: 0.8rem;
+            opacity: 0;
+            transition: opacity 0.3s;
+            background: rgba(0, 0, 0, 0.8);
+            padding: 5px 10px;
+            border-radius: 5px;
+        }
+
+        .nav-dot:hover::after {
+            opacity: 1;
+        }
+
+        /* Progress Bar */
+        .progress-bar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            height: 3px;
+            background: linear-gradient(90deg, #fff, #888, #fff);
+            background-size: 200% 100%;
+            z-index: 9999;
+            transition: width 0.3s ease;
+        }
+
+        /* Upload Section */
+        .upload-slide {
+            background: linear-gradient(135deg, #111 0%, #000 100%);
+        }
+
+        .upload-container {
+            text-align: center;
+            color: white;
+            padding: 40px;
+            max-width: 600px;
+        }
+
+        .upload-container h2 {
+            font-size: 3rem;
+            margin-bottom: 20px;
+            font-weight: 300;
+            letter-spacing: 5px;
+        }
+
+        .upload-container p {
+            color: rgba(255, 255, 255, 0.6);
+            margin-bottom: 40px;
+            line-height: 1.8;
+            font-size: 1.1rem;
+        }
+
+        .upload-box {
+            border: 2px dashed rgba(255, 255, 255, 0.3);
+            border-radius: 20px;
+            padding: 60px 40px;
+            transition: all 0.3s ease;
+            cursor: pointer;
+            background: rgba(255, 255, 255, 0.02);
+        }
+
+        .upload-box:hover {
+            border-color: rgba(255, 255, 255, 0.6);
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        .upload-box.drag-over {
+            border-color: #fff;
+            background: rgba(255, 255, 255, 0.1);
+            transform: scale(1.02);
+        }
+
+        .upload-icon {
+            font-size: 4rem;
+            margin-bottom: 25px;
+            opacity: 0.8;
+        }
+
+        .upload-box p {
+            margin-bottom: 10px;
+        }
+
+        .upload-box input[type="file"] {
+            display: none;
+        }
+
+        .upload-label {
+            display: inline-block;
+            padding: 15px 50px;
+            background: #fff;
+            color: #000;
+            border-radius: 50px;
+            font-weight: 600;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-top: 25px;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+        }
+
+        .upload-label:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 15px 40px rgba(255, 255, 255, 0.2);
+        }
+
+        .status-message {
+            margin-top: 30px;
+            padding: 15px 30px;
+            border-radius: 10px;
+            font-size: 1rem;
+            letter-spacing: 1px;
+        }
+
+        .status-message.success {
+            background: rgba(76, 175, 80, 0.2);
+            border: 1px solid #4caf50;
+            color: #4caf50;
+        }
+
+        .status-message.error {
+            background: rgba(244, 67, 54, 0.2);
+            border: 1px solid #f44336;
+            color: #f44336;
+        }
+
+        .status-message.loading {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            color: #fff;
+        }
+
+        /* Keyboard shortcuts */
+        .shortcuts-info {
+            position: fixed;
+            bottom: 30px;
+            left: 30px;
+            color: rgba(255, 255, 255, 0.4);
+            font-size: 0.8rem;
+            z-index: 1000;
+            letter-spacing: 1px;
+        }
+
+        .shortcuts-info kbd {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 4px 10px;
+            border-radius: 5px;
+            margin: 0 3px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        /* Slide Counter */
+        .slide-counter {
+            position: fixed;
+            top: 30px;
+            left: 30px;
+            color: white;
+            font-size: 1.2rem;
+            z-index: 1000;
+            letter-spacing: 3px;
+            font-weight: 300;
+        }
+
+        .slide-counter .current-num {
+            font-size: 2rem;
+            font-weight: 600;
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .video-text h1 {
+                font-size: 2.5rem;
+                letter-spacing: 5px;
+            }
+
+            .video-text p {
+                font-size: 0.9rem;
+            }
+
+            .nav-dots {
+                right: 15px;
+                gap: 10px;
+            }
+
+            .nav-dot {
+                width: 10px;
+                height: 10px;
+            }
+
+            .nav-dot::after {
+                display: none;
+            }
+
+            .shortcuts-info {
+                display: none;
+            }
+
+            .upload-container h2 {
+                font-size: 2rem;
+            }
+
+            .upload-box {
+                padding: 40px 20px;
+            }
+
+            .page-indicator {
+                font-size: 0.85rem;
+                padding: 10px 20px;
+            }
+
+            .slide-counter {
+                font-size: 1rem;
+            }
+
+            .slide-counter .current-num {
+                font-size: 1.5rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Progress Bar -->
+    <div class="progress-bar" id="progressBar"></div>
+
+    <!-- Loading Screen -->
+    <div class="loader" id="loader">
+        <div class="spinner"></div>
+        <div class="loader-text">Loading</div>
+    </div>
+
+    <!-- Slide Counter -->
+    <div class="slide-counter" id="slideCounter">
+        <span class="current-num">1</span> / <span class="total-num">1</span>
+    </div>
+
+    <!-- Navigation Dots -->
+    <div class="nav-dots" id="navDots"></div>
+
+    <!-- Keyboard Shortcuts -->
+    <div class="shortcuts-info">
+        <kbd>↑</kbd><kbd>↓</kbd> Navigate &nbsp;&nbsp;|&nbsp;&nbsp; <kbd>F</kbd> Fullscreen
+    </div>
+
+    <!-- Slides Container -->
+    <div id="slidesContainer">
+        <!-- Video Slide -->
+        <div class="slide video-slide" id="slide-0">
+            <video id="backgroundVideo" autoplay muted loop playsinline>
+                <source src="video1.mp4" type="video/mp4">
+            </video>
+            <div class="video-overlay">
+                <div class="video-text">
+                    
+                </div>
+                <div class="scroll-indicator">
+                    <span>Scroll</span>
+                    <div class="scroll-arrow"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Upload Slide -->
+        <div class="slide upload-slide" id="uploadSlide">
+            <div class="upload-container">
+                <h2>Load PDF</h2>
+                <p>Upload your PDF file to view it as a fullscreen slideshow presentation with beautiful animations</p>
+                
+                <div class="upload-box" id="uploadBox">
+                    <div class="upload-icon">📄</div>
+                    <p>Drag & drop your PDF here</p>
+                    <input type="file" id="pdfFile" accept=".pdf">
+                    <label for="pdfFile" class="upload-label">Choose File</label>
+                </div>
+                
+                <div id="statusMessage"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Configure PDF.js worker
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+        let totalSlides = 2;
+        let currentSlide = 0;
+        let lastScrollDirection = 'down';
+        let isScrolling = false;
+
+        // Create navigation dots
+        function createNavDots(count) {
+            const navDots = document.getElementById('navDots');
+            navDots.innerHTML = '';
+            
+            for (let i = 0; i < count; i++) {
+                const dot = document.createElement('div');
+                dot.className = `nav-dot ${i === 0 ? 'active' : ''}`;
+                dot.setAttribute('data-slide', i);
+                dot.setAttribute('data-label', i === 0 ? 'Video' : `Page ${i}`);
+                dot.addEventListener('click', () => scrollToSlide(i));
+                navDots.appendChild(dot);
+            }
+        }
+
+        // Scroll to specific slide
+        function scrollToSlide(index) {
+            const slide = document.getElementById(`slide-${index}`);
+            if (slide) {
+                // Determine scroll direction
+                lastScrollDirection = index > currentSlide ? 'down' : 'up';
+                slide.scrollIntoView({ behavior: 'smooth' });
+            }
+        }
+
+        // Update active dot and counter
+        function updateActiveSlide(index) {
+            // Update dots
+            document.querySelectorAll('.nav-dot').forEach((dot, i) => {
+                dot.classList.toggle('active', i === index);
+            });
+            
+            // Update counter
+            document.querySelector('.slide-counter .current-num').textContent = index + 1;
+            document.querySelector('.slide-counter .total-num').textContent = totalSlides;
+            
+            currentSlide = index;
+            updateProgressBar();
+        }
+
+        // Update progress bar
+        function updateProgressBar() {
+            const progress = totalSlides > 1 ? (currentSlide / (totalSlides - 1)) * 100 : 0;
+            document.getElementById('progressBar').style.width = `${progress}%`;
+        }
+
+        // Render PDF as fullscreen slides
+        async function renderPDFSlides(pdfData) {
+            const statusMessage = document.getElementById('statusMessage');
+            statusMessage.innerHTML = '<div class="status-message loading">⏳ Loading PDF...</div>';
+
+            try {
+                const pdf = await pdfjsLib.getDocument(pdfData).promise;
+                const numPages = pdf.numPages;
+
+                console.log('PDF loaded:', numPages, 'pages');
+
+                // Remove upload slide
+                const uploadSlide = document.getElementById('uploadSlide');
+                if (uploadSlide) {
+                    uploadSlide.remove();
+                }
+
+                const container = document.getElementById('slidesContainer');
+
+                // Create slides for each page
+                for (let pageNum = 1; pageNum <= numPages; pageNum++) {
+                    const page = await pdf.getPage(pageNum);
+
+                    // Create slide
+                    const slide = document.createElement('div');
+                    slide.className = 'slide pdf-slide';
+                    slide.id = `slide-${pageNum}`;
+
+                    // Create page container
+                    const pageContainer = document.createElement('div');
+                    pageContainer.className = 'pdf-page-container';
+                    pageContainer.setAttribute('data-page', pageNum);
+
+                    // Create wrapper
+                    const wrapper = document.createElement('div');
+                    wrapper.className = 'pdf-page-wrapper';
+
+                    // Create canvas
+                    const canvas = document.createElement('canvas');
+                    const context = canvas.getContext('2d');
+
+                    // Calculate scale to fill screen while maintaining aspect ratio
+                    const viewport = page.getViewport({ scale: 1 });
+                    const screenWidth = window.innerWidth;
+                    const screenHeight = window.innerHeight;
+                    
+                    // Calculate scale to fit the screen
+                    const scaleX = screenWidth / viewport.width;
+                    const scaleY = screenHeight / viewport.height;
+                    let scale = Math.max(scaleX, scaleY); // Use max to fill screen
+                    
+                    // Limit scale for very small PDFs
+                    scale = Math.min(scale, 3);
+                    
+                    // For better quality, use higher scale and CSS to fit
+                    const renderScale = Math.max(scale, 2);
+                    const scaledViewport = page.getViewport({ scale: renderScale });
+                    
+                    canvas.width = scaledViewport.width;
+                    canvas.height = scaledViewport.height;
+
+                    // Render page
+                    await page.render({
+                        canvasContext: context,
+                        viewport: scaledViewport
+                    }).promise;
+
+                    // Create page indicator
+                    const indicator = document.createElement('div');
+                    indicator.className = 'page-indicator';
+                    indicator.innerHTML = `
+                        <span class="current">${pageNum}</span>
+                        <div class="divider"></div>
+                        <span>${numPages}</span>
+                    `;
+
+                    // Assemble
+                    wrapper.appendChild(canvas);
+                    pageContainer.appendChild(wrapper);
+                    pageContainer.appendChild(indicator);
+                    slide.appendChild(pageContainer);
+                    container.appendChild(slide);
+
+                    // Update loading status
+                    statusMessage.innerHTML = `<div class="status-message loading">Loading page ${pageNum} of ${numPages}...</div>`;
+                }
+
+                // Update total slides
+                totalSlides = numPages + 1;
+                createNavDots(totalSlides);
+
+                // Initialize observer
+                initSlideObserver();
+
+                // Success message
+                statusMessage.innerHTML = '<div class="status-message success">✓ PDF loaded!</div>';
+                setTimeout(() => {
+                    if (statusMessage) statusMessage.remove();
+                }, 1500);
+
+            } catch (error) {
+                console.error('Error loading PDF:', error);
+                statusMessage.innerHTML = `<div class="status-message error">❌ Error: ${error.message}</div>`;
+            }
+        }
+
+        // Initialize intersection observer
+        function initSlideObserver() {
+            const observer = new IntersectionObserver((entries) => {
+                entries.forEach(entry => {
+                    const slideId = entry.target.id;
+                    const slideIndex = parseInt(slideId.split('-')[1]) || 0;
+                    const pageContainer = entry.target.querySelector('.pdf-page-container');
+
+                    if (entry.isIntersecting && entry.intersectionRatio > 0.5) {
+                        // Update active slide
+                        updateActiveSlide(slideIndex);
+
+                        // Animate PDF page sliding up
+                        if (pageContainer) {
+                            // Remove any existing animation classes
+                            pageContainer.classList.remove('slide-down', 'slide-up', 'visible');
+                            
+                            // Force reflow
+                            void pageContainer.offsetWidth;
+                            
+                            // Add slide up animation
+                            pageContainer.classList.add('slide-up');
+                            
+                            // After animation, set visible state
+                            setTimeout(() => {
+                                pageContainer.classList.add('visible');
+                            }, 1000);
+                        }
+                    } else {
+                        // When leaving viewport
+                        if (pageContainer && pageContainer.classList.contains('visible')) {
+                            pageContainer.classList.remove('visible', 'slide-up');
+                        }
+                    }
+                });
+            }, {
+                threshold: [0.5]
+            });
+
+            // Observe all slides
+            document.querySelectorAll('.slide').forEach(slide => {
+                observer.observe(slide);
+            });
+        }
+
+        // File upload handling
+        const uploadBox = document.getElementById('uploadBox');
+        const fileInput = document.getElementById('pdfFile');
+
+        if (uploadBox) {
+            uploadBox.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                uploadBox.classList.add('drag-over');
+            });
+
+            uploadBox.addEventListener('dragleave', () => {
+                uploadBox.classList.remove('drag-over');
+            });
+
+            uploadBox.addEventListener('drop', (e) => {
+                e.preventDefault();
+                uploadBox.classList.remove('drag-over');
+                const file = e.dataTransfer.files[0];
+                if (file && file.type === 'application/pdf') {
+                    loadPDFFile(file);
+                }
+            });
+        }
+
+        if (fileInput) {
+            fileInput.addEventListener('change', (e) => {
+                const file = e.target.files[0];
+                if (file) {
+                    loadPDFFile(file);
+                }
+            });
+        }
+
+        function loadPDFFile(file) {
+            const reader = new FileReader();
+            reader.onload = function() {
+                const typedArray = new Uint8Array(this.result);
+                renderPDFSlides(typedArray);
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        // Auto-load PDF
+        async function tryAutoLoadPDF() {
+            try {
+                await renderPDFSlides('pdf1.pdf');
+            } catch (error) {
+                console.log('Auto-load failed, showing upload interface');
+            }
+        }
+
+        // Keyboard navigation
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowDown' || e.key === 'PageDown' || e.key === ' ') {
+                e.preventDefault();
+                if (currentSlide < totalSlides - 1) {
+                    scrollToSlide(currentSlide + 1);
+                }
+            } else if (e.key === 'ArrowUp' || e.key === 'PageUp') {
+                e.preventDefault();
+                if (currentSlide > 0) {
+                    scrollToSlide(currentSlide - 1);
+                }
+            } else if (e.key === 'Home') {
+                e.preventDefault();
+                scrollToSlide(0);
+            } else if (e.key === 'End') {
+                e.preventDefault();
+                scrollToSlide(totalSlides - 1);
+            } else if (e.key === 'f' || e.key === 'F') {
+                if (!document.fullscreenElement) {
+                    document.documentElement.requestFullscreen();
+                } else {
+                    document.exitFullscreen();
+                }
+            }
+        });
+
+        // Mouse wheel for better control
+        let wheelTimeout;
+        document.addEventListener('wheel', (e) => {
+            clearTimeout(wheelTimeout);
+            wheelTimeout = setTimeout(() => {
+                if (e.deltaY > 50 && currentSlide < totalSlides - 1) {
+                    scrollToSlide(currentSlide + 1);
+                } else if (e.deltaY < -50 && currentSlide > 0) {
+                    scrollToSlide(currentSlide - 1);
+                }
+            }, 50);
+        }, { passive: true });
+
+        // Handle resize
+        window.addEventListener('resize', () => {
+            // Re-render current slide's canvas if needed
+            const currentSlideEl = document.getElementById(`slide-${currentSlide}`);
+            if (currentSlideEl) {
+                const pageContainer = currentSlideEl.querySelector('.pdf-page-container');
+                if (pageContainer) {
+                    pageContainer.classList.add('visible');
+                }
+            }
+        });
+
+        // Initialize
+        window.addEventListener('load', () => {
+            createNavDots(2);
+            initSlideObserver();
+            
+            // Hide loader
+            setTimeout(() => {
+                document.getElementById('loader').classList.add('hidden');
+            }, 800);
+
+            // Try auto-load
+            tryAutoLoadPDF();
+        });
+
+        // Video error handling
+        const video = document.getElementById('backgroundVideo');
+        if (video) {
+            video.addEventListener('error', () => {
+                console.warn('Video could not be loaded');
+            });
+        }
+    </script>
+</body>
+</html>
