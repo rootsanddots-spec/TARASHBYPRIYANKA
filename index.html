@@ -2,10 +2,12 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Video & PDF Slideshow</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>PDF Slideshow</title>
     
-    <!-- PDF.js Library -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
     
     <style>
@@ -13,931 +15,1003 @@
             margin: 0;
             padding: 0;
             box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+            -webkit-touch-callout: none;
+            -webkit-user-select: none;
+            user-select: none;
         }
 
-        html {
-            scroll-behavior: smooth;
-            scroll-snap-type: y mandatory;
-            overflow-x: hidden;
-        }
-
-        body {
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            background: #000;
-            overflow-x: hidden;
-        }
-
-        /* Loading Screen */
-        .loader {
-            position: fixed;
-            top: 0;
-            left: 0;
+        html, body {
             width: 100%;
             height: 100%;
+            overflow: hidden;
             background: #000;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            z-index: 9999;
-            transition: opacity 0.8s ease, visibility 0.8s;
-            flex-direction: column;
+            font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto, sans-serif;
+            touch-action: none;
+            position: fixed;
+            inset: 0;
         }
 
-        .loader.hidden {
-            opacity: 0;
-            visibility: hidden;
-        }
-
-        .spinner {
-            width: 60px;
-            height: 60px;
-            border: 4px solid rgba(255, 255, 255, 0.1);
-            border-top: 4px solid #fff;
-            border-radius: 50%;
-            animation: spin 1s linear infinite;
-        }
-
-        .loader-text {
-            margin-top: 25px;
-            color: #fff;
-            font-size: 1.2rem;
-            letter-spacing: 3px;
-            text-transform: uppercase;
-        }
-
-        @keyframes spin {
-            0% { transform: rotate(0deg); }
-            100% { transform: rotate(360deg); }
-        }
-
-        /* Slide Container */
-        .slide {
-            width: 100vw;
-            height: 100vh;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            position: relative;
-            scroll-snap-align: start;
-            scroll-snap-stop: always;
+        .app-container {
+            width: 100%;
+            height: 100%;
+            position: fixed;
+            inset: 0;
             overflow: hidden;
         }
 
-        /* Video Section */
-        .video-slide {
-            background: #000;
-        }
-
-        #backgroundVideo {
-            width: 100%;
-            height: 100%;
-            object-fit: cover;
-        }
-
-        .video-overlay {
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            background: linear-gradient(
-                to bottom,
-                rgba(0, 0, 0, 0.4) 0%,
-                rgba(0, 0, 0, 0.1) 40%,
-                rgba(0, 0, 0, 0.1) 60%,
-                rgba(0, 0, 0, 0.6) 100%
-            );
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            flex-direction: column;
-        }
-
-        .video-text {
-            color: white;
-            text-align: center;
-            animation: fadeInUp 1.5s ease-out;
-        }
-
-        .video-text h1 {
-            font-size: 5rem;
-            margin-bottom: 1rem;
-            font-weight: 300;
-            letter-spacing: 10px;
-            text-transform: uppercase;
-        }
-
-        .video-text p {
-            font-size: 1.2rem;
-            color: rgba(255, 255, 255, 0.8);
-            letter-spacing: 3px;
-        }
-
-        .scroll-indicator {
-            position: absolute;
-            bottom: 50px;
-            left: 50%;
-            transform: translateX(-50%);
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            animation: bounce 2s infinite;
-        }
-
-        .scroll-indicator span {
-            color: rgba(255, 255, 255, 0.7);
-            font-size: 0.8rem;
-            margin-bottom: 15px;
-            letter-spacing: 2px;
-            text-transform: uppercase;
-        }
-
-        .scroll-arrow {
-            width: 25px;
-            height: 25px;
-            border-right: 2px solid #fff;
-            border-bottom: 2px solid #fff;
-            transform: rotate(45deg);
-        }
-
-        @keyframes bounce {
-            0%, 20%, 50%, 80%, 100% {
-                transform: translateX(-50%) translateY(0);
-            }
-            40% {
-                transform: translateX(-50%) translateY(-20px);
-            }
-            60% {
-                transform: translateX(-50%) translateY(-10px);
+        @media (orientation: portrait) {
+            .app-container {
+                width: 100vh;
+                height: 100vw;
+                transform: rotate(90deg);
+                transform-origin: top left;
+                position: absolute;
+                top: 0;
+                left: 100vw;
             }
         }
 
-        @keyframes fadeInUp {
-            from {
-                opacity: 0;
-                transform: translateY(50px);
-            }
-            to {
-                opacity: 1;
-                transform: translateY(0);
-            }
-        }
-
-        /* PDF Slide - Full Screen */
-        .pdf-slide {
-            background: #000;
-            position: relative;
-        }
-
-        .pdf-page-container {
-            width: 100%;
-            height: 100%;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            position: relative;
-            
-            /* Initial state - below the viewport */
-            opacity: 0;
-            transform: translateY(100%);
-            transition: none;
-        }
-
-        /* Slide up animation */
-        .pdf-page-container.slide-up {
-            animation: slideUp 1s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-        }
-
-        @keyframes slideUp {
-            0% {
-                opacity: 0;
-                transform: translateY(100%);
-            }
-            100% {
-                opacity: 1;
-                transform: translateY(0);
-            }
-        }
-
-        /* Slide down (reverse) animation */
-        .pdf-page-container.slide-down {
-            animation: slideDown 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-        }
-
-        @keyframes slideDown {
-            0% {
-                opacity: 1;
-                transform: translateY(0);
-            }
-            100% {
-                opacity: 0;
-                transform: translateY(-100%);
-            }
-        }
-
-        /* When visible and staying */
-        .pdf-page-container.visible {
-            opacity: 1;
-            transform: translateY(0);
-        }
-
-        .pdf-page-wrapper {
-            width: 100%;
-            height: 100%;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            position: relative;
-        }
-
-        .pdf-page-wrapper canvas {
-            max-width: 100%;
-            max-height: 100%;
-            width: auto;
-            height: auto;
-            object-fit: contain;
-            box-shadow: 0 0 100px rgba(255, 255, 255, 0.1);
-        }
-
-        /* Page Number Indicator */
-        .page-indicator {
-            position: absolute;
-            bottom: 30px;
-            left: 50%;
-            transform: translateX(-50%);
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            color: white;
-            font-size: 1rem;
-            background: rgba(255, 255, 255, 0.1);
-            padding: 12px 30px;
-            border-radius: 50px;
-            backdrop-filter: blur(20px);
-            border: 1px solid rgba(255, 255, 255, 0.2);
-            letter-spacing: 2px;
-        }
-
-        .page-indicator .current {
-            font-size: 1.4rem;
-            font-weight: bold;
-        }
-
-        .page-indicator .divider {
-            width: 1px;
-            height: 20px;
-            background: rgba(255, 255, 255, 0.3);
-        }
-
-        /* Navigation Dots */
-        .nav-dots {
+        .loader {
             position: fixed;
-            right: 30px;
-            top: 50%;
-            transform: translateY(-50%);
+            inset: 0;
+            background: #000;
             display: flex;
             flex-direction: column;
-            gap: 15px;
-            z-index: 1000;
-        }
-
-        .nav-dot {
-            width: 12px;
-            height: 12px;
-            border-radius: 50%;
-            background: rgba(255, 255, 255, 0.2);
-            border: 2px solid rgba(255, 255, 255, 0.4);
-            cursor: pointer;
-            transition: all 0.3s ease;
-            position: relative;
-        }
-
-        .nav-dot:hover {
-            background: rgba(255, 255, 255, 0.5);
-            transform: scale(1.3);
-        }
-
-        .nav-dot.active {
-            background: #fff;
-            border-color: #fff;
-            box-shadow: 0 0 20px rgba(255, 255, 255, 0.8);
-        }
-
-        .nav-dot::after {
-            content: attr(data-label);
-            position: absolute;
-            right: 25px;
-            top: 50%;
-            transform: translateY(-50%);
-            white-space: nowrap;
-            color: white;
-            font-size: 0.8rem;
-            opacity: 0;
-            transition: opacity 0.3s;
-            background: rgba(0, 0, 0, 0.8);
-            padding: 5px 10px;
-            border-radius: 5px;
-        }
-
-        .nav-dot:hover::after {
-            opacity: 1;
-        }
-
-        /* Progress Bar */
-        .progress-bar {
-            position: fixed;
-            top: 0;
-            left: 0;
-            height: 3px;
-            background: linear-gradient(90deg, #fff, #888, #fff);
-            background-size: 200% 100%;
+            justify-content: center;
+            align-items: center;
+            gap: 20px;
             z-index: 9999;
-            transition: width 0.3s ease;
+            opacity: 1;
+            transition: opacity 0.5s ease;
+        }
+        .loader.hidden { opacity: 0; pointer-events: none; }
+        .loader-ring {
+            width: 36px; height: 36px;
+            border: 2px solid rgba(255,255,255,0.1);
+            border-top-color: rgba(255,255,255,0.7);
+            border-radius: 50%;
+            animation: spin 0.7s linear infinite;
+        }
+        .loader-text {
+            color: rgba(255,255,255,0.35);
+            font-size: 12px; font-weight: 500;
+            letter-spacing: 2px; text-transform: uppercase;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        .slides-wrapper {
+            width: 100%; height: 100%;
+            overflow: hidden; position: relative;
+            display: flex; justify-content: center; align-items: center;
+            background: #000;
         }
 
-        /* Upload Section */
-        .upload-slide {
-            background: linear-gradient(135deg, #111 0%, #000 100%);
+        .page-stack {
+            position: relative; width: 100%; height: 100%;
+            display: flex; justify-content: center; align-items: center;
         }
+
+        .stack-card {
+            position: absolute;
+            display: flex; justify-content: center; align-items: center;
+            transition: all 0.5s cubic-bezier(0.32, 0.72, 0, 1);
+            will-change: transform, opacity;
+            overflow: hidden;
+            width: 100%; height: 100%;
+        }
+
+        .stack-card.video-card video {
+            width: 100%; height: 100%;
+            object-fit: contain;
+            background: #000;
+            display: block;
+        }
+
+        .scroll-hint {
+            position: absolute;
+            bottom: 16px; left: 50%;
+            transform: translateX(-50%);
+            color: rgba(255,255,255,0.35);
+            font-size: 9px; font-weight: 600;
+            letter-spacing: 2px; text-transform: uppercase;
+            display: flex; align-items: center; gap: 8px;
+            pointer-events: none; z-index: 5;
+        }
+        .scroll-hint svg {
+            width: 14px; height: 14px;
+            stroke: rgba(255,255,255,0.3);
+            stroke-width: 2; fill: none;
+            animation: hintPulse 2s ease-in-out infinite;
+        }
+        @keyframes hintPulse {
+            0%, 100% { opacity: 0.3; transform: translateX(0); }
+            50% { opacity: 1; transform: translateX(4px); }
+        }
+
+        .stack-card.pdf-card {
+            overflow: hidden;
+        }
+
+        .pdf-zoom-container {
+            width: 100%; height: 100%;
+            display: flex; justify-content: center; align-items: center;
+            overflow: hidden; touch-action: none;
+        }
+        .pdf-zoom-wrapper {
+            display: flex; justify-content: center; align-items: center;
+            transform-origin: center center;
+            will-change: transform;
+        }
+        .stack-card.pdf-card canvas {
+            display: block;
+            background: #fff;
+            box-shadow: 0 2px 30px rgba(0,0,0,0.5);
+            border-radius: 4px;
+        }
+
+        /* Horizontal stack */
+        .stack-card.hidden-left {
+            transform: translateX(-120%) scale(0.8);
+            opacity: 0; pointer-events: none; z-index: 0;
+        }
+        .stack-card.prev-2 {
+            transform: translateX(-8%) scale(0.90);
+            opacity: 0.12; filter: brightness(0.35);
+            z-index: 2; pointer-events: none;
+        }
+        .stack-card.prev-1 {
+            transform: translateX(-4%) scale(0.95);
+            opacity: 0.25; filter: brightness(0.45);
+            z-index: 3; pointer-events: none;
+        }
+        .stack-card.current {
+            transform: translateX(0) scale(1);
+            opacity: 1; filter: none; z-index: 10;
+        }
+        .stack-card.next-1 {
+            transform: translateX(4%) scale(0.95);
+            opacity: 0.25; filter: brightness(0.45);
+            z-index: 3; pointer-events: none;
+        }
+        .stack-card.next-2 {
+            transform: translateX(8%) scale(0.90);
+            opacity: 0.12; filter: brightness(0.35);
+            z-index: 2; pointer-events: none;
+        }
+        .stack-card.hidden-right {
+            transform: translateX(120%) scale(0.8);
+            opacity: 0; pointer-events: none; z-index: 0;
+        }
+
+        .page-counter {
+            position: absolute;
+            bottom: 10px; left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0,0,0,0.6);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            padding: 6px 16px; border-radius: 980px;
+            color: #fff; font-size: 12px; font-weight: 500;
+            z-index: 100;
+            border: 1px solid rgba(255,255,255,0.08);
+            opacity: 0; transition: opacity 0.3s ease;
+            display: flex; align-items: center; gap: 2px;
+            font-variant-numeric: tabular-nums;
+            pointer-events: none;
+        }
+        .page-counter.visible { opacity: 1; }
+        .page-counter .current-num { color: #fff; font-weight: 700; }
+        .page-counter .sep { color: rgba(255,255,255,0.3); margin: 0 2px; }
+        .page-counter .total-num { color: rgba(255,255,255,0.5); }
+
+        .progress-bar {
+            position: absolute; top: 0; left: 0;
+            height: 2px;
+            background: rgba(255,255,255,0.5);
+            z-index: 100;
+            transition: width 0.5s cubic-bezier(0.32, 0.72, 0, 1);
+            opacity: 0; pointer-events: none;
+        }
+        .progress-bar.visible { opacity: 1; }
+
+        .zoom-controls {
+            display: none;
+            position: absolute;
+            bottom: 10px; right: 16px;
+            background: rgba(0,0,0,0.7);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border-radius: 10px;
+            padding: 4px; gap: 2px;
+            z-index: 100;
+            border: 1px solid rgba(255,255,255,0.08);
+        }
+        .zoom-controls.visible { display: flex; }
+        .zoom-btn {
+            width: 32px; height: 32px;
+            background: rgba(255,255,255,0.08);
+            border: none; border-radius: 8px;
+            color: #fff; font-size: 16px;
+            cursor: pointer; display: flex;
+            align-items: center; justify-content: center;
+            font-weight: 300; touch-action: manipulation;
+        }
+        .zoom-btn:active { background: rgba(255,255,255,0.2); transform: scale(0.9); }
+        .zoom-level {
+            min-width: 40px; text-align: center;
+            color: rgba(255,255,255,0.6);
+            font-size: 10px; font-weight: 600;
+            display: flex; align-items: center; justify-content: center;
+        }
+        .zoom-reset { font-size: 10px; padding: 0 8px; font-weight: 600; }
 
         .upload-container {
-            text-align: center;
-            color: white;
-            padding: 40px;
-            max-width: 600px;
+            position: absolute; inset: 0;
+            display: flex; justify-content: center; align-items: center;
+            z-index: 200; padding: 20px;
+            background: #000;
+            transition: opacity 0.4s ease, visibility 0.4s ease;
+        }
+        .upload-container.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+        .upload-content {
+            max-width: 340px; width: 100%;
+            text-align: center; color: #fff;
+        }
+        .upload-content h2 {
+            font-size: 22px; font-weight: 700;
+            letter-spacing: -0.02em; margin-bottom: 6px;
+        }
+        .upload-content > p {
+            color: rgba(255,255,255,0.4);
+            font-size: 13px; margin-bottom: 24px; line-height: 1.4;
+        }
+        .upload-area {
+            background: rgba(255,255,255,0.04);
+            border: 1.5px dashed rgba(255,255,255,0.15);
+            border-radius: 16px; padding: 36px 20px;
+            cursor: pointer; transition: all 0.3s ease;
+        }
+        .upload-area:hover, .upload-area.drag-over {
+            background: rgba(255,255,255,0.08);
+            border-color: rgba(255,255,255,0.3);
+            border-style: solid;
+        }
+        .upload-icon { font-size: 40px; margin-bottom: 12px; }
+        .upload-area p { color: rgba(255,255,255,0.4); font-size: 13px; margin-bottom: 16px; }
+        .upload-btn {
+            display: inline-block; padding: 10px 28px;
+            background: #0a84ff; color: #fff; border: none;
+            border-radius: 980px; font-size: 14px; font-weight: 600;
+            cursor: pointer; touch-action: manipulation;
+        }
+        .upload-btn:active { transform: scale(0.95); }
+        input[type="file"] { display: none; }
+        .status {
+            margin-top: 16px; padding: 10px 16px;
+            border-radius: 12px; font-size: 13px; display: none;
+        }
+        .status.loading { background: rgba(255,255,255,0.05); color: #fff; display: block; }
+        .status.error { background: rgba(255,59,48,0.15); color: #ff453a; display: block; }
+
+        .touch-area {
+            position: absolute; inset: 0;
+            z-index: 50; touch-action: none;
+        }
+        .touch-area.zoom-active { pointer-events: none; }
+
+        .zoom-hint {
+            display: none; position: absolute;
+            bottom: 50px; left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0,0,0,0.8);
+            backdrop-filter: blur(16px);
+            padding: 8px 16px; border-radius: 980px;
+            color: rgba(255,255,255,0.6);
+            font-size: 11px; font-weight: 500;
+            z-index: 60;
+            border: 1px solid rgba(255,255,255,0.08);
+            animation: toastAnim 3s ease-in-out forwards;
+            white-space: nowrap; pointer-events: none;
+        }
+        .zoom-hint.visible { display: block; }
+        @keyframes toastAnim {
+            0% { opacity: 0; transform: translateX(-50%) translateY(8px); }
+            10% { opacity: 1; transform: translateX(-50%) translateY(0); }
+            80% { opacity: 1; }
+            100% { opacity: 0; transform: translateX(-50%) translateY(-6px); }
         }
 
-        .upload-container h2 {
-            font-size: 3rem;
-            margin-bottom: 20px;
-            font-weight: 300;
-            letter-spacing: 5px;
+        .nav-dots {
+            position: absolute; left: 8px;
+            top: 50%; transform: translateY(-50%);
+            display: flex; flex-direction: column; gap: 5px;
+            z-index: 100; opacity: 0;
+            transition: opacity 0.3s ease;
+            padding: 6px 3px;
+        }
+        .nav-dots.visible { opacity: 1; }
+        .nav-dot {
+            width: 5px; height: 5px; border-radius: 50%;
+            background: rgba(255,255,255,0.2);
+            cursor: pointer; transition: all 0.3s ease;
+            touch-action: manipulation;
+        }
+        .nav-dot:active { transform: scale(1.5); }
+        .nav-dot.active {
+            background: #fff; transform: scale(1.3);
+            box-shadow: 0 0 6px rgba(255,255,255,0.4);
+        }
+        .nav-dot.video-dot { background: rgba(255,55,95,0.3); }
+        .nav-dot.video-dot.active {
+            background: #ff375f;
+            box-shadow: 0 0 6px rgba(255,55,95,0.5);
         }
 
-        .upload-container p {
-            color: rgba(255, 255, 255, 0.6);
-            margin-bottom: 40px;
-            line-height: 1.8;
-            font-size: 1.1rem;
+        /* Loading indicator for pages */
+        .page-loading {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background: rgba(0,0,0,0.8);
+            z-index: 2;
         }
-
-        .upload-box {
-            border: 2px dashed rgba(255, 255, 255, 0.3);
-            border-radius: 20px;
-            padding: 60px 40px;
-            transition: all 0.3s ease;
-            cursor: pointer;
-            background: rgba(255, 255, 255, 0.02);
-        }
-
-        .upload-box:hover {
-            border-color: rgba(255, 255, 255, 0.6);
-            background: rgba(255, 255, 255, 0.05);
-        }
-
-        .upload-box.drag-over {
-            border-color: #fff;
-            background: rgba(255, 255, 255, 0.1);
-            transform: scale(1.02);
-        }
-
-        .upload-icon {
-            font-size: 4rem;
-            margin-bottom: 25px;
-            opacity: 0.8;
-        }
-
-        .upload-box p {
-            margin-bottom: 10px;
-        }
-
-        .upload-box input[type="file"] {
-            display: none;
-        }
-
-        .upload-label {
-            display: inline-block;
-            padding: 15px 50px;
-            background: #fff;
-            color: #000;
-            border-radius: 50px;
-            font-weight: 600;
-            font-size: 1rem;
-            cursor: pointer;
-            transition: all 0.3s ease;
-            margin-top: 25px;
-            letter-spacing: 2px;
-            text-transform: uppercase;
-        }
-
-        .upload-label:hover {
-            transform: translateY(-3px);
-            box-shadow: 0 15px 40px rgba(255, 255, 255, 0.2);
-        }
-
-        .status-message {
-            margin-top: 30px;
-            padding: 15px 30px;
-            border-radius: 10px;
-            font-size: 1rem;
-            letter-spacing: 1px;
-        }
-
-        .status-message.success {
-            background: rgba(76, 175, 80, 0.2);
-            border: 1px solid #4caf50;
-            color: #4caf50;
-        }
-
-        .status-message.error {
-            background: rgba(244, 67, 54, 0.2);
-            border: 1px solid #f44336;
-            color: #f44336;
-        }
-
-        .status-message.loading {
-            background: rgba(255, 255, 255, 0.1);
-            border: 1px solid rgba(255, 255, 255, 0.3);
-            color: #fff;
-        }
-
-        /* Keyboard shortcuts */
-        .shortcuts-info {
-            position: fixed;
-            bottom: 30px;
-            left: 30px;
-            color: rgba(255, 255, 255, 0.4);
-            font-size: 0.8rem;
-            z-index: 1000;
-            letter-spacing: 1px;
-        }
-
-        .shortcuts-info kbd {
-            background: rgba(255, 255, 255, 0.1);
-            padding: 4px 10px;
-            border-radius: 5px;
-            margin: 0 3px;
-            border: 1px solid rgba(255, 255, 255, 0.2);
-        }
-
-        /* Slide Counter */
-        .slide-counter {
-            position: fixed;
-            top: 30px;
-            left: 30px;
-            color: white;
-            font-size: 1.2rem;
-            z-index: 1000;
-            letter-spacing: 3px;
-            font-weight: 300;
-        }
-
-        .slide-counter .current-num {
-            font-size: 2rem;
-            font-weight: 600;
-        }
-
-        /* Responsive */
-        @media (max-width: 768px) {
-            .video-text h1 {
-                font-size: 2.5rem;
-                letter-spacing: 5px;
-            }
-
-            .video-text p {
-                font-size: 0.9rem;
-            }
-
-            .nav-dots {
-                right: 15px;
-                gap: 10px;
-            }
-
-            .nav-dot {
-                width: 10px;
-                height: 10px;
-            }
-
-            .nav-dot::after {
-                display: none;
-            }
-
-            .shortcuts-info {
-                display: none;
-            }
-
-            .upload-container h2 {
-                font-size: 2rem;
-            }
-
-            .upload-box {
-                padding: 40px 20px;
-            }
-
-            .page-indicator {
-                font-size: 0.85rem;
-                padding: 10px 20px;
-            }
-
-            .slide-counter {
-                font-size: 1rem;
-            }
-
-            .slide-counter .current-num {
-                font-size: 1.5rem;
-            }
+        .page-loading .mini-spinner {
+            width: 24px; height: 24px;
+            border: 2px solid rgba(255,255,255,0.1);
+            border-top-color: rgba(255,255,255,0.6);
+            border-radius: 50%;
+            animation: spin 0.6s linear infinite;
         }
     </style>
 </head>
 <body>
-    <!-- Progress Bar -->
-    <div class="progress-bar" id="progressBar"></div>
-
-    <!-- Loading Screen -->
     <div class="loader" id="loader">
-        <div class="spinner"></div>
+        <div class="loader-ring"></div>
         <div class="loader-text">Loading</div>
     </div>
 
-    <!-- Slide Counter -->
-    <div class="slide-counter" id="slideCounter">
-        <span class="current-num">1</span> / <span class="total-num">1</span>
-    </div>
-
-    <!-- Navigation Dots -->
-    <div class="nav-dots" id="navDots"></div>
-
-    <!-- Keyboard Shortcuts -->
-    <div class="shortcuts-info">
-        <kbd>↑</kbd><kbd>↓</kbd> Navigate &nbsp;&nbsp;|&nbsp;&nbsp; <kbd>F</kbd> Fullscreen
-    </div>
-
-    <!-- Slides Container -->
-    <div id="slidesContainer">
-        <!-- Video Slide -->
-        <div class="slide video-slide" id="slide-0">
-            <video id="backgroundVideo" autoplay muted loop playsinline>
-                <source src="video1.mp4" type="video/mp4">
-            </video>
-            <div class="video-overlay">
-                <div class="video-text">
-                    
-                </div>
-                <div class="scroll-indicator">
-                    <span>Scroll</span>
-                    <div class="scroll-arrow"></div>
-                </div>
-            </div>
+    <div class="app-container" id="appContainer">
+        <div class="progress-bar" id="progressBar"></div>
+        <div class="nav-dots" id="navDots"></div>
+        <div class="page-counter" id="pageCounter">
+            <span class="current-num">1</span>
+            <span class="sep">/</span>
+            <span class="total-num">1</span>
         </div>
+        <div class="zoom-controls" id="zoomControls">
+            <button class="zoom-btn" id="zoomOut">−</button>
+            <span class="zoom-level" id="zoomLevel">100%</span>
+            <button class="zoom-btn" id="zoomIn">+</button>
+            <button class="zoom-btn zoom-reset" id="zoomReset">Reset</button>
+        </div>
+        <div class="zoom-hint" id="zoomHint">Pinch to zoom · Double-tap to reset</div>
 
-        <!-- Upload Slide -->
-        <div class="slide upload-slide" id="uploadSlide">
-            <div class="upload-container">
-                <h2>Load PDF</h2>
-                <p>Upload your PDF file to view it as a fullscreen slideshow presentation with beautiful animations</p>
-                
-                <div class="upload-box" id="uploadBox">
+        <div class="upload-container" id="uploadContainer">
+            <div class="upload-content">
+                <h2>PDF Slideshow</h2>
+                <p>Upload your PDF to begin</p>
+                <div class="upload-area" id="uploadArea">
                     <div class="upload-icon">📄</div>
-                    <p>Drag & drop your PDF here</p>
-                    <input type="file" id="pdfFile" accept=".pdf">
-                    <label for="pdfFile" class="upload-label">Choose File</label>
+                    <p>Drop PDF here or tap below</p>
+                    <input type="file" id="fileInput" accept=".pdf">
+                    <label for="fileInput" class="upload-btn">Choose File</label>
                 </div>
-                
-                <div id="statusMessage"></div>
+                <div id="status"></div>
             </div>
         </div>
+
+        <div class="slides-wrapper" id="slidesWrapper">
+            <div class="page-stack" id="pageStack">
+                <div class="stack-card video-card current" data-index="0" id="videoCard">
+                    <video id="mainVideo" autoplay muted loop playsinline preload="auto">
+                        <source src="video1.mp4" type="video/mp4">
+                    </video>
+                    <div class="scroll-hint" id="scrollHint">
+                        <span>Swipe</span>
+                        <svg viewBox="0 0 24 24"><polyline points="9,6 15,12 9,18"/></svg>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="touch-area" id="touchArea"></div>
     </div>
 
     <script>
-        // Configure PDF.js worker
         pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 
-        let totalSlides = 2;
-        let currentSlide = 0;
-        let lastScrollDirection = 'down';
-        let isScrolling = false;
+        const state = {
+            currentIndex: 0,
+            totalCards: 1,
+            isAnimating: false,
+            pdfDoc: null,
+            renderedPages: new Map(),
+            renderingPages: new Set(),
+            isPortrait: window.innerHeight > window.innerWidth,
+            zoom: {
+                scale: 1, minScale: 1, maxScale: 5,
+                translateX: 0, translateY: 0,
+                isZoomed: false, isPinching: false,
+                startDistance: 0, startScale: 1
+            }
+        };
 
-        // Create navigation dots
-        function createNavDots(count) {
-            const navDots = document.getElementById('navDots');
-            navDots.innerHTML = '';
-            
-            for (let i = 0; i < count; i++) {
+        const el = {
+            loader: document.getElementById('loader'),
+            appContainer: document.getElementById('appContainer'),
+            progressBar: document.getElementById('progressBar'),
+            navDots: document.getElementById('navDots'),
+            pageCounter: document.getElementById('pageCounter'),
+            uploadContainer: document.getElementById('uploadContainer'),
+            pageStack: document.getElementById('pageStack'),
+            uploadArea: document.getElementById('uploadArea'),
+            fileInput: document.getElementById('fileInput'),
+            status: document.getElementById('status'),
+            touchArea: document.getElementById('touchArea'),
+            video: document.getElementById('mainVideo'),
+            videoCard: document.getElementById('videoCard'),
+            scrollHint: document.getElementById('scrollHint'),
+            zoomControls: document.getElementById('zoomControls'),
+            zoomLevel: document.getElementById('zoomLevel'),
+            zoomIn: document.getElementById('zoomIn'),
+            zoomOut: document.getElementById('zoomOut'),
+            zoomReset: document.getElementById('zoomReset'),
+            zoomHint: document.getElementById('zoomHint')
+        };
+
+        const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) || ('ontouchstart' in window);
+
+        function tryLockLandscape() {
+            if (screen.orientation && screen.orientation.lock) {
+                screen.orientation.lock('landscape').catch(() => {});
+            }
+        }
+        tryLockLandscape();
+
+        // Update portrait state
+        function updateOrientation() {
+            state.isPortrait = window.innerHeight > window.innerWidth;
+        }
+
+        function getDistance(t1, t2) {
+            return Math.hypot(t1.clientX - t2.clientX, t1.clientY - t2.clientY);
+        }
+        function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+
+        // Get the effective display dimensions (after CSS rotation)
+        function getEffectiveDimensions() {
+            if (state.isPortrait) {
+                return { width: window.innerHeight, height: window.innerWidth };
+            }
+            return { width: window.innerWidth, height: window.innerHeight };
+        }
+
+        // Convert touch coordinates when in portrait (CSS rotated)
+        function getSwipeCoords(touch) {
+            if (state.isPortrait) {
+                // When rotated 90deg clockwise via CSS:
+                // Screen X becomes effective Y (inverted)
+                // Screen Y becomes effective X
+                return {
+                    x: touch.clientY,
+                    y: window.innerWidth - touch.clientX
+                };
+            }
+            return { x: touch.clientX, y: touch.clientY };
+        }
+
+        // Nav Dots
+        function createNavDots() {
+            el.navDots.innerHTML = '';
+            for (let i = 0; i < state.totalCards; i++) {
                 const dot = document.createElement('div');
-                dot.className = `nav-dot ${i === 0 ? 'active' : ''}`;
-                dot.setAttribute('data-slide', i);
-                dot.setAttribute('data-label', i === 0 ? 'Video' : `Page ${i}`);
-                dot.addEventListener('click', () => scrollToSlide(i));
-                navDots.appendChild(dot);
+                dot.className = `nav-dot ${i === 0 ? 'video-dot' : ''} ${i === state.currentIndex ? 'active' : ''}`;
+                dot.addEventListener('click', (e) => { e.stopPropagation(); goToCard(i); });
+                dot.addEventListener('touchend', (e) => {
+                    e.preventDefault(); e.stopPropagation(); goToCard(i);
+                }, { passive: false });
+                el.navDots.appendChild(dot);
             }
         }
 
-        // Scroll to specific slide
-        function scrollToSlide(index) {
-            const slide = document.getElementById(`slide-${index}`);
-            if (slide) {
-                // Determine scroll direction
-                lastScrollDirection = index > currentSlide ? 'down' : 'up';
-                slide.scrollIntoView({ behavior: 'smooth' });
+        function updateUI() {
+            const dots = el.navDots.querySelectorAll('.nav-dot');
+            dots.forEach((d, i) => d.classList.toggle('active', i === state.currentIndex));
+
+            const progress = state.totalCards > 1 ? (state.currentIndex / (state.totalCards - 1)) * 100 : 0;
+            el.progressBar.style.width = `${progress}%`;
+
+            const cur = el.pageCounter.querySelector('.current-num');
+            const tot = el.pageCounter.querySelector('.total-num');
+            if (state.currentIndex > 0) {
+                cur.textContent = state.currentIndex;
+                tot.textContent = state.totalCards - 1;
+            } else {
+                cur.textContent = '▶';
+                tot.textContent = state.totalCards - 1;
             }
+
+            el.zoomControls.classList.toggle('visible', state.currentIndex > 0);
+
+            if (el.scrollHint) {
+                el.scrollHint.style.display = state.currentIndex === 0 && state.totalCards > 1 ? 'flex' : 'none';
+            }
+
+            updateCardStack();
         }
 
-        // Update active dot and counter
-        function updateActiveSlide(index) {
-            // Update dots
-            document.querySelectorAll('.nav-dot').forEach((dot, i) => {
-                dot.classList.toggle('active', i === index);
+        function updateCardStack() {
+            const cards = el.pageStack.querySelectorAll('.stack-card');
+            const cls = ['prev-2','prev-1','current','next-1','next-2','hidden-left','hidden-right'];
+
+            cards.forEach(card => {
+                const idx = parseInt(card.dataset.index);
+                const diff = idx - state.currentIndex;
+                cls.forEach(c => card.classList.remove(c));
+
+                if (diff === 0) card.classList.add('current');
+                else if (diff === -1) card.classList.add('prev-1');
+                else if (diff === -2) card.classList.add('prev-2');
+                else if (diff < -2) card.classList.add('hidden-left');
+                else if (diff === 1) card.classList.add('next-1');
+                else if (diff === 2) card.classList.add('next-2');
+                else card.classList.add('hidden-right');
             });
-            
-            // Update counter
-            document.querySelector('.slide-counter .current-num').textContent = index + 1;
-            document.querySelector('.slide-counter .total-num').textContent = totalSlides;
-            
-            currentSlide = index;
-            updateProgressBar();
+
+            if (state.currentIndex === 0) {
+                el.video?.play().catch(() => {});
+            } else {
+                el.video?.pause();
+            }
         }
 
-        // Update progress bar
-        function updateProgressBar() {
-            const progress = totalSlides > 1 ? (currentSlide / (totalSlides - 1)) * 100 : 0;
-            document.getElementById('progressBar').style.width = `${progress}%`;
+        // Zoom
+        function resetZoom() {
+            state.zoom.scale = 1;
+            state.zoom.translateX = 0;
+            state.zoom.translateY = 0;
+            state.zoom.isZoomed = false;
+            state.zoom.isPinching = false;
+            el.zoomLevel.textContent = '100%';
+            el.touchArea.classList.remove('zoom-active');
+            document.querySelectorAll('.pdf-zoom-wrapper').forEach(w => {
+                w.style.transition = 'transform 0.3s cubic-bezier(0.32, 0.72, 0, 1)';
+                w.style.transform = 'scale(1) translate(0px, 0px)';
+                setTimeout(() => { w.style.transition = ''; }, 300);
+            });
         }
 
-        // Render PDF as fullscreen slides
-        async function renderPDFSlides(pdfData) {
-            const statusMessage = document.getElementById('statusMessage');
-            statusMessage.innerHTML = '<div class="status-message loading">⏳ Loading PDF...</div>';
+        function applyZoom() {
+            const wrapper = document.querySelector(`.stack-card[data-index="${state.currentIndex}"] .pdf-zoom-wrapper`);
+            if (!wrapper) return;
+            if (state.zoom.scale <= 1) {
+                state.zoom.translateX = 0;
+                state.zoom.translateY = 0;
+            } else {
+                const maxTX = (state.zoom.scale - 1) * wrapper.offsetWidth / 2;
+                const maxTY = (state.zoom.scale - 1) * wrapper.offsetHeight / 2;
+                state.zoom.translateX = clamp(state.zoom.translateX, -maxTX, maxTX);
+                state.zoom.translateY = clamp(state.zoom.translateY, -maxTY, maxTY);
+            }
+            wrapper.style.transform = `scale(${state.zoom.scale}) translate(${state.zoom.translateX / state.zoom.scale}px, ${state.zoom.translateY / state.zoom.scale}px)`;
+            el.zoomLevel.textContent = `${Math.round(state.zoom.scale * 100)}%`;
+            state.zoom.isZoomed = state.zoom.scale > 1.05;
+            el.touchArea.classList.toggle('zoom-active', state.zoom.isZoomed);
+        }
+
+        function goToCard(index) {
+            if (state.isAnimating) return;
+            if (index < 0 || index >= state.totalCards || index === state.currentIndex) return;
+            resetZoom();
+            state.isAnimating = true;
+            state.currentIndex = index;
+            updateUI();
+
+            // Render nearby pages
+            if (state.pdfDoc) {
+                for (let p = Math.max(1, index - 1); p <= Math.min(state.pdfDoc.numPages, index + 2); p++) {
+                    renderPage(p);
+                }
+            }
+            setTimeout(() => { state.isAnimating = false; }, 500);
+        }
+
+        // ─── RENDER PDF PAGE (fixed rotation & blank pages) ───
+        async function renderPage(pageNum) {
+            if (!state.pdfDoc || pageNum < 1 || pageNum > state.pdfDoc.numPages) return;
+
+            const dim = getEffectiveDimensions();
+            const maxW = dim.width - 20;
+            const maxH = dim.height - 20;
+            const cacheKey = `${pageNum}-${maxW}-${maxH}-${window.devicePixelRatio}`;
+
+            // Already rendered with same dimensions
+            if (state.renderedPages.get(pageNum) === cacheKey) return;
+
+            // Already rendering
+            if (state.renderingPages.has(pageNum)) return;
+            state.renderingPages.add(pageNum);
 
             try {
-                const pdf = await pdfjsLib.getDocument(pdfData).promise;
-                const numPages = pdf.numPages;
+                const page = await state.pdfDoc.getPage(pageNum);
+                const card = el.pageStack.querySelector(`.stack-card[data-index="${pageNum}"]`);
+                if (!card) { state.renderingPages.delete(pageNum); return; }
 
-                console.log('PDF loaded:', numPages, 'pages');
+                // Get the viewport with rotation = 0 (use page's own rotation)
+                const defaultViewport = page.getViewport({ scale: 1, rotation: 0 });
 
-                // Remove upload slide
-                const uploadSlide = document.getElementById('uploadSlide');
-                if (uploadSlide) {
-                    uploadSlide.remove();
-                }
+                // Use the page's built-in rotation
+                const pageRotation = page.rotate || 0;
+                const viewport0 = page.getViewport({ scale: 1, rotation: pageRotation });
 
-                const container = document.getElementById('slidesContainer');
+                // Determine actual page dimensions after rotation
+                const pageWidth = viewport0.width;
+                const pageHeight = viewport0.height;
 
-                // Create slides for each page
-                for (let pageNum = 1; pageNum <= numPages; pageNum++) {
-                    const page = await pdf.getPage(pageNum);
+                // Calculate scale to fit
+                const scaleX = maxW / pageWidth;
+                const scaleY = maxH / pageHeight;
+                const fitScale = Math.min(scaleX, scaleY);
 
-                    // Create slide
-                    const slide = document.createElement('div');
-                    slide.className = 'slide pdf-slide';
-                    slide.id = `slide-${pageNum}`;
+                // Device pixel ratio for crisp rendering
+                const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+                const renderScale = fitScale * dpr;
 
-                    // Create page container
-                    const pageContainer = document.createElement('div');
-                    pageContainer.className = 'pdf-page-container';
-                    pageContainer.setAttribute('data-page', pageNum);
-
-                    // Create wrapper
-                    const wrapper = document.createElement('div');
-                    wrapper.className = 'pdf-page-wrapper';
-
-                    // Create canvas
-                    const canvas = document.createElement('canvas');
-                    const context = canvas.getContext('2d');
-
-                    // Calculate scale to fill screen while maintaining aspect ratio
-                    const viewport = page.getViewport({ scale: 1 });
-                    const screenWidth = window.innerWidth;
-                    const screenHeight = window.innerHeight;
-                    
-                    // Calculate scale to fit the screen
-                    const scaleX = screenWidth / viewport.width;
-                    const scaleY = screenHeight / viewport.height;
-                    let scale = Math.max(scaleX, scaleY); // Use max to fill screen
-                    
-                    // Limit scale for very small PDFs
-                    scale = Math.min(scale, 3);
-                    
-                    // For better quality, use higher scale and CSS to fit
-                    const renderScale = Math.max(scale, 2);
-                    const scaledViewport = page.getViewport({ scale: renderScale });
-                    
-                    canvas.width = scaledViewport.width;
-                    canvas.height = scaledViewport.height;
-
-                    // Render page
-                    await page.render({
-                        canvasContext: context,
-                        viewport: scaledViewport
-                    }).promise;
-
-                    // Create page indicator
-                    const indicator = document.createElement('div');
-                    indicator.className = 'page-indicator';
-                    indicator.innerHTML = `
-                        <span class="current">${pageNum}</span>
-                        <div class="divider"></div>
-                        <span>${numPages}</span>
-                    `;
-
-                    // Assemble
-                    wrapper.appendChild(canvas);
-                    pageContainer.appendChild(wrapper);
-                    pageContainer.appendChild(indicator);
-                    slide.appendChild(pageContainer);
-                    container.appendChild(slide);
-
-                    // Update loading status
-                    statusMessage.innerHTML = `<div class="status-message loading">Loading page ${pageNum} of ${numPages}...</div>`;
-                }
-
-                // Update total slides
-                totalSlides = numPages + 1;
-                createNavDots(totalSlides);
-
-                // Initialize observer
-                initSlideObserver();
-
-                // Success message
-                statusMessage.innerHTML = '<div class="status-message success">✓ PDF loaded!</div>';
-                setTimeout(() => {
-                    if (statusMessage) statusMessage.remove();
-                }, 1500);
-
-            } catch (error) {
-                console.error('Error loading PDF:', error);
-                statusMessage.innerHTML = `<div class="status-message error">❌ Error: ${error.message}</div>`;
-            }
-        }
-
-        // Initialize intersection observer
-        function initSlideObserver() {
-            const observer = new IntersectionObserver((entries) => {
-                entries.forEach(entry => {
-                    const slideId = entry.target.id;
-                    const slideIndex = parseInt(slideId.split('-')[1]) || 0;
-                    const pageContainer = entry.target.querySelector('.pdf-page-container');
-
-                    if (entry.isIntersecting && entry.intersectionRatio > 0.5) {
-                        // Update active slide
-                        updateActiveSlide(slideIndex);
-
-                        // Animate PDF page sliding up
-                        if (pageContainer) {
-                            // Remove any existing animation classes
-                            pageContainer.classList.remove('slide-down', 'slide-up', 'visible');
-                            
-                            // Force reflow
-                            void pageContainer.offsetWidth;
-                            
-                            // Add slide up animation
-                            pageContainer.classList.add('slide-up');
-                            
-                            // After animation, set visible state
-                            setTimeout(() => {
-                                pageContainer.classList.add('visible');
-                            }, 1000);
-                        }
-                    } else {
-                        // When leaving viewport
-                        if (pageContainer && pageContainer.classList.contains('visible')) {
-                            pageContainer.classList.remove('visible', 'slide-up');
-                        }
-                    }
+                // Create the final viewport with proper rotation and scale
+                const renderViewport = page.getViewport({
+                    scale: renderScale,
+                    rotation: pageRotation
                 });
-            }, {
-                threshold: [0.5]
-            });
 
-            // Observe all slides
-            document.querySelectorAll('.slide').forEach(slide => {
-                observer.observe(slide);
-            });
-        }
-
-        // File upload handling
-        const uploadBox = document.getElementById('uploadBox');
-        const fileInput = document.getElementById('pdfFile');
-
-        if (uploadBox) {
-            uploadBox.addEventListener('dragover', (e) => {
-                e.preventDefault();
-                uploadBox.classList.add('drag-over');
-            });
-
-            uploadBox.addEventListener('dragleave', () => {
-                uploadBox.classList.remove('drag-over');
-            });
-
-            uploadBox.addEventListener('drop', (e) => {
-                e.preventDefault();
-                uploadBox.classList.remove('drag-over');
-                const file = e.dataTransfer.files[0];
-                if (file && file.type === 'application/pdf') {
-                    loadPDFFile(file);
+                // Setup DOM
+                let zc = card.querySelector('.pdf-zoom-container');
+                if (!zc) {
+                    zc = document.createElement('div');
+                    zc.className = 'pdf-zoom-container';
+                    const zw = document.createElement('div');
+                    zw.className = 'pdf-zoom-wrapper';
+                    zc.appendChild(zw);
+                    card.appendChild(zc);
                 }
-            });
-        }
+                const zw = card.querySelector('.pdf-zoom-wrapper');
 
-        if (fileInput) {
-            fileInput.addEventListener('change', (e) => {
-                const file = e.target.files[0];
-                if (file) {
-                    loadPDFFile(file);
+                // Remove loading indicator if exists
+                const existingLoader = card.querySelector('.page-loading');
+
+                // Create fresh canvas each time to avoid stale state
+                let canvas = zw.querySelector('canvas');
+                if (canvas) {
+                    zw.removeChild(canvas);
                 }
-            });
-        }
+                canvas = document.createElement('canvas');
 
-        function loadPDFFile(file) {
-            const reader = new FileReader();
-            reader.onload = function() {
-                const typedArray = new Uint8Array(this.result);
-                renderPDFSlides(typedArray);
-            };
-            reader.readAsArrayBuffer(file);
-        }
+                canvas.width = Math.floor(renderViewport.width);
+                canvas.height = Math.floor(renderViewport.height);
+                canvas.style.width = `${Math.floor(renderViewport.width / dpr)}px`;
+                canvas.style.height = `${Math.floor(renderViewport.height / dpr)}px`;
 
-        // Auto-load PDF
-        async function tryAutoLoadPDF() {
-            try {
-                await renderPDFSlides('pdf1.pdf');
-            } catch (error) {
-                console.log('Auto-load failed, showing upload interface');
+                const ctx = canvas.getContext('2d');
+
+                // Clear canvas completely
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+                // Fill white background first
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+                // Render the page
+                const renderTask = page.render({
+                    canvasContext: ctx,
+                    viewport: renderViewport,
+                    intent: 'display'
+                });
+
+                await renderTask.promise;
+
+                // Add canvas to DOM only after render is complete
+                zw.appendChild(canvas);
+
+                // Remove loading indicator
+                if (existingLoader) existingLoader.remove();
+
+                state.renderedPages.set(pageNum, cacheKey);
+
+                if (isMobile) setupPinchZoom(zc, zw);
+
+            } catch (err) {
+                console.error('Render error page', pageNum, err);
+            } finally {
+                state.renderingPages.delete(pageNum);
             }
         }
 
-        // Keyboard navigation
-        document.addEventListener('keydown', (e) => {
-            if (e.key === 'ArrowDown' || e.key === 'PageDown' || e.key === ' ') {
-                e.preventDefault();
-                if (currentSlide < totalSlides - 1) {
-                    scrollToSlide(currentSlide + 1);
+        // Pinch Zoom
+        function setupPinchZoom(container, wrapper) {
+            if (container._zoomSetup) return;
+            container._zoomSetup = true;
+            let lastTap = 0, isPanning = false;
+            let panSX = 0, panSY = 0, panTX = 0, panTY = 0;
+
+            container.addEventListener('touchstart', (e) => {
+                if (e.touches.length === 2) {
+                    e.preventDefault(); e.stopPropagation();
+                    state.zoom.isPinching = true;
+                    state.zoom.startDistance = getDistance(e.touches[0], e.touches[1]);
+                    state.zoom.startScale = state.zoom.scale;
+                } else if (e.touches.length === 1) {
+                    const now = Date.now();
+                    if (now - lastTap < 300) {
+                        e.preventDefault();
+                        if (state.zoom.isZoomed) resetZoom();
+                        else { state.zoom.scale = 2.5; applyZoom(); }
+                        lastTap = 0; return;
+                    }
+                    lastTap = now;
+                    if (state.zoom.isZoomed) {
+                        isPanning = true;
+                        panSX = e.touches[0].clientX;
+                        panSY = e.touches[0].clientY;
+                        panTX = state.zoom.translateX;
+                        panTY = state.zoom.translateY;
+                        wrapper.style.transition = 'none';
+                    }
                 }
-            } else if (e.key === 'ArrowUp' || e.key === 'PageUp') {
-                e.preventDefault();
-                if (currentSlide > 0) {
-                    scrollToSlide(currentSlide - 1);
+            }, { passive: false });
+
+            container.addEventListener('touchmove', (e) => {
+                if (e.touches.length === 2 && state.zoom.isPinching) {
+                    e.preventDefault(); e.stopPropagation();
+                    const dist = getDistance(e.touches[0], e.touches[1]);
+                    state.zoom.scale = clamp(state.zoom.startScale * (dist / state.zoom.startDistance), 1, state.zoom.maxScale);
+                    wrapper.style.transition = 'none';
+                    applyZoom();
+                } else if (e.touches.length === 1 && isPanning && state.zoom.isZoomed) {
+                    e.preventDefault(); e.stopPropagation();
+                    state.zoom.translateX = panTX + (e.touches[0].clientX - panSX);
+                    state.zoom.translateY = panTY + (e.touches[0].clientY - panSY);
+                    applyZoom();
                 }
-            } else if (e.key === 'Home') {
-                e.preventDefault();
-                scrollToSlide(0);
-            } else if (e.key === 'End') {
-                e.preventDefault();
-                scrollToSlide(totalSlides - 1);
-            } else if (e.key === 'f' || e.key === 'F') {
-                if (!document.fullscreenElement) {
-                    document.documentElement.requestFullscreen();
-                } else {
-                    document.exitFullscreen();
+            }, { passive: false });
+
+            container.addEventListener('touchend', (e) => {
+                if (state.zoom.isPinching && e.touches.length < 2) {
+                    state.zoom.isPinching = false;
+                    wrapper.style.transition = 'transform 0.3s ease';
+                    if (state.zoom.scale < 1.08) resetZoom();
+                    setTimeout(() => { wrapper.style.transition = ''; }, 300);
                 }
+                if (e.touches.length === 0) isPanning = false;
+            });
+        }
+
+        // Zoom Controls
+        el.zoomIn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (state.currentIndex > 0) {
+                state.zoom.scale = clamp(state.zoom.scale + 0.5, 1, state.zoom.maxScale);
+                applyZoom();
             }
         });
+        el.zoomOut.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (state.currentIndex > 0) {
+                state.zoom.scale = clamp(state.zoom.scale - 0.5, 1, state.zoom.maxScale);
+                if (state.zoom.scale <= 1.05) resetZoom(); else applyZoom();
+            }
+        });
+        el.zoomReset.addEventListener('click', (e) => { e.stopPropagation(); resetZoom(); });
 
-        // Mouse wheel for better control
-        let wheelTimeout;
-        document.addEventListener('wheel', (e) => {
-            clearTimeout(wheelTimeout);
-            wheelTimeout = setTimeout(() => {
-                if (e.deltaY > 50 && currentSlide < totalSlides - 1) {
-                    scrollToSlide(currentSlide + 1);
-                } else if (e.deltaY < -50 && currentSlide > 0) {
-                    scrollToSlide(currentSlide - 1);
-                }
-            }, 50);
+        // ─── TOUCH NAVIGATION (fixed for portrait rotation) ───
+        let touchStart = { x: 0, y: 0 };
+        let touchStartTime = 0;
+        let touchMoved = false;
+
+        el.touchArea.addEventListener('touchstart', (e) => {
+            if (state.zoom.isZoomed || state.zoom.isPinching) return;
+            if (e.touches.length !== 1) return;
+
+            const coords = getSwipeCoords(e.touches[0]);
+            touchStart = coords;
+            touchStartTime = Date.now();
+            touchMoved = false;
         }, { passive: true });
 
-        // Handle resize
-        window.addEventListener('resize', () => {
-            // Re-render current slide's canvas if needed
-            const currentSlideEl = document.getElementById(`slide-${currentSlide}`);
-            if (currentSlideEl) {
-                const pageContainer = currentSlideEl.querySelector('.pdf-page-container');
-                if (pageContainer) {
-                    pageContainer.classList.add('visible');
+        el.touchArea.addEventListener('touchmove', (e) => {
+            if (state.zoom.isZoomed || state.zoom.isPinching) return;
+            if (e.touches.length !== 1) return;
+            touchMoved = true;
+
+            const coords = getSwipeCoords(e.touches[0]);
+            const dx = coords.x - touchStart.x;
+
+            // Visual drag feedback on current card
+            const currentCard = el.pageStack.querySelector('.stack-card.current');
+            if (currentCard && Math.abs(dx) > 10) {
+                const dim = getEffectiveDimensions();
+                const dragPercent = clamp(dx / dim.width * 100, -15, 15);
+                currentCard.style.transition = 'none';
+                currentCard.style.transform = `translateX(${dragPercent}%) scale(${1 - Math.abs(dragPercent) * 0.002})`;
+            }
+        }, { passive: true });
+
+        el.touchArea.addEventListener('touchend', (e) => {
+            if (state.zoom.isZoomed || state.zoom.isPinching) return;
+
+            // Reset drag
+            const currentCard = el.pageStack.querySelector('.stack-card.current');
+            if (currentCard) {
+                currentCard.style.transition = '';
+                currentCard.style.transform = '';
+            }
+
+            if (!touchMoved) return;
+
+            const coords = getSwipeCoords(e.changedTouches[0]);
+            const diffX = touchStart.x - coords.x;
+            const diffY = touchStart.y - coords.y;
+            const elapsed = Date.now() - touchStartTime;
+
+            // Horizontal swipe
+            if (Math.abs(diffX) > Math.abs(diffY) * 0.7) {
+                const threshold = elapsed < 250 ? 20 : 45;
+                if (Math.abs(diffX) > threshold) {
+                    // diffX > 0 means swiped left in effective coords = NEXT
+                    // diffX < 0 means swiped right in effective coords = PREV
+                    if (diffX > 0) goToCard(state.currentIndex + 1);
+                    else goToCard(state.currentIndex - 1);
                 }
+            }
+        }, { passive: true });
+
+        // Mouse wheel
+        let wheelTimer, wheelAcc = 0;
+        document.addEventListener('wheel', (e) => {
+            if (state.zoom.isZoomed) return;
+            const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+            wheelAcc += delta;
+            clearTimeout(wheelTimer);
+            wheelTimer = setTimeout(() => {
+                if (wheelAcc > 40) goToCard(state.currentIndex + 1);
+                else if (wheelAcc < -40) goToCard(state.currentIndex - 1);
+                wheelAcc = 0;
+            }, 60);
+        }, { passive: true });
+
+        // Keyboard
+        document.addEventListener('keydown', (e) => {
+            switch (e.key) {
+                case 'ArrowRight': case 'ArrowDown': case 'PageDown': case ' ':
+                    if (!state.zoom.isZoomed) { e.preventDefault(); goToCard(state.currentIndex + 1); } break;
+                case 'ArrowLeft': case 'ArrowUp': case 'PageUp':
+                    if (!state.zoom.isZoomed) { e.preventDefault(); goToCard(state.currentIndex - 1); } break;
+                case 'Home': e.preventDefault(); goToCard(0); break;
+                case 'End': e.preventDefault(); goToCard(state.totalCards - 1); break;
+                case 'Escape': if (state.zoom.isZoomed) resetZoom(); break;
+                case '+': case '=':
+                    if (state.currentIndex > 0) { state.zoom.scale = clamp(state.zoom.scale + 0.25, 1, 5); applyZoom(); } break;
+                case '-':
+                    if (state.currentIndex > 0) { state.zoom.scale = clamp(state.zoom.scale - 0.25, 1, 5); if (state.zoom.scale <= 1.05) resetZoom(); else applyZoom(); } break;
+                case '0': resetZoom(); break;
             }
         });
 
-        // Initialize
-        window.addEventListener('load', () => {
-            createNavDots(2);
-            initSlideObserver();
-            
-            // Hide loader
-            setTimeout(() => {
-                document.getElementById('loader').classList.add('hidden');
-            }, 800);
+        // File Upload
+        el.uploadArea.addEventListener('dragover', (e) => { e.preventDefault(); el.uploadArea.classList.add('drag-over'); });
+        el.uploadArea.addEventListener('dragleave', () => { el.uploadArea.classList.remove('drag-over'); });
+        el.uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault(); el.uploadArea.classList.remove('drag-over');
+            const f = e.dataTransfer.files[0];
+            if (f?.type === 'application/pdf') loadPDFFile(f);
+        });
+        el.fileInput.addEventListener('change', (e) => { if (e.target.files[0]) loadPDFFile(e.target.files[0]); });
 
-            // Try auto-load
-            tryAutoLoadPDF();
+        function loadPDFFile(file) {
+            const r = new FileReader();
+            r.onload = () => loadPDF({ data: new Uint8Array(r.result) });
+            r.readAsArrayBuffer(file);
+        }
+        function showStatus(m, t) { el.status.className = `status ${t}`; el.status.textContent = m; }
+        function hideStatus() { el.status.className = 'status'; el.status.textContent = ''; }
+
+        // Load PDF
+        async function loadPDF(source) {
+            showStatus('Loading...', 'loading');
+            try {
+                state.pdfDoc = await pdfjsLib.getDocument(source).promise;
+                const n = state.pdfDoc.numPages;
+
+                console.log(`PDF loaded: ${n} pages`);
+
+                // Log each page's rotation for debugging
+                for (let i = 1; i <= n; i++) {
+                    const pg = await state.pdfDoc.getPage(i);
+                    console.log(`Page ${i}: rotate=${pg.rotate}, width=${pg.getViewport({scale:1}).width.toFixed(0)}, height=${pg.getViewport({scale:1}).height.toFixed(0)}`);
+                }
+
+                el.uploadContainer.classList.add('hidden');
+
+                // Create cards with loading indicators
+                for (let i = 1; i <= n; i++) {
+                    const card = document.createElement('div');
+                    card.className = 'stack-card pdf-card hidden-right';
+                    card.dataset.index = i;
+
+                    // Add loading indicator
+                    const loader = document.createElement('div');
+                    loader.className = 'page-loading';
+                    loader.innerHTML = '<div class="mini-spinner"></div>';
+                    card.appendChild(loader);
+
+                    el.pageStack.appendChild(card);
+                }
+
+                state.totalCards = n + 1;
+                el.navDots.classList.add('visible');
+                el.pageCounter.classList.add('visible');
+                el.progressBar.classList.add('visible');
+                createNavDots();
+                updateUI();
+
+                // Render first few pages sequentially to avoid race conditions
+                await renderPage(1);
+                await renderPage(2);
+                await renderPage(3);
+
+                hideStatus();
+
+                if (isMobile) {
+                    setTimeout(() => {
+                        el.zoomHint.classList.add('visible');
+                        setTimeout(() => el.zoomHint.classList.remove('visible'), 3500);
+                    }, 1000);
+                }
+            } catch (err) {
+                console.error('PDF error:', err);
+                showStatus('Error loading PDF', 'error');
+            }
+        }
+
+        // Resize
+        let resizeTimer;
+        function handleResize() {
+            updateOrientation();
+            clearTimeout(resizeTimer);
+            resizeTimer = setTimeout(() => {
+                if (state.pdfDoc) {
+                    // Clear all cached renders so pages re-render at correct size
+                    state.renderedPages.clear();
+                    state.renderingPages.clear();
+                    resetZoom();
+
+                    // Re-render visible pages
+                    const ci = state.currentIndex;
+                    for (let p = Math.max(1, ci - 1); p <= Math.min(state.pdfDoc.numPages, ci + 2); p++) {
+                        renderPage(p);
+                    }
+                }
+            }, 250);
+        }
+        window.addEventListener('resize', handleResize);
+        window.addEventListener('orientationchange', () => {
+            tryLockLandscape();
+            setTimeout(handleResize, 400);
         });
 
-        // Video error handling
-        const video = document.getElementById('backgroundVideo');
-        if (video) {
-            video.addEventListener('error', () => {
-                console.warn('Video could not be loaded');
-            });
-        }
+        // Prevent browser gestures
+        document.addEventListener('gesturestart', e => e.preventDefault(), { passive: false });
+        document.addEventListener('gesturechange', e => e.preventDefault(), { passive: false });
+        document.addEventListener('gestureend', e => e.preventDefault(), { passive: false });
+
+        // Init
+        window.addEventListener('load', () => {
+            updateOrientation();
+            setTimeout(() => el.loader.classList.add('hidden'), 300);
+            el.video.addEventListener('error', () => console.log('Video not found'));
+            loadPDF('pdf1.pdf').catch(() => console.log('Auto-load failed'));
+        });
     </script>
 </body>
 </html>
